@@ -44,6 +44,8 @@ HTTP_POLL_CONCURRENCY = 64
 # respondd poll adds 1 net. Thus 6 means "answered at least once".
 HTTP_POLL_CUTOFF = 6
 YANIC_ADDR: Tuple[str, int]
+# UDP port the respondd replies are sent to, 0 = random
+LISTEN_PORT = 0
 RESPONDD_TOPICS: List[str] = ["nodeinfo", "statistics", "neighbours", "wireguard"]
 REQUEST: bytes
 
@@ -723,6 +725,18 @@ def load_config(config_path: str = DEFAULT_CONFIG_PATH):
                 logger.error("Missing yanic in config")
                 exit(1)
 
+            if "listen" in config:
+                listen_config = config["listen"]
+                listen_port = None
+                if isinstance(listen_config, dict):
+                    listen_port = listen_config.get("port")
+                if type(listen_port) is not int or not 0 <= listen_port <= 65535:
+                    logger.error("listen must have a port between 0 and 65535")
+                    exit(1)
+
+                global LISTEN_PORT
+                LISTEN_PORT = listen_port
+
             if "respondd_topics" in config:
                 global RESPONDD_TOPICS, REQUEST
                 RESPONDD_TOPICS = config["respondd_topics"]
@@ -858,7 +872,9 @@ def main():
     global session
     session = aiohttp.ClientSession(timeout=timeout, loop=loop)
 
-    listen = loop.create_datagram_endpoint(ResponddProtocol, local_addr=("::", 0))
+    listen = loop.create_datagram_endpoint(
+        ResponddProtocol, local_addr=("::", LISTEN_PORT)
+    )
     transport, protocol = loop.run_until_complete(listen)
     loop.create_task(task_poll(transport))
     loop.create_task(task_prune())

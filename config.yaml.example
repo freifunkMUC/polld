@@ -6,6 +6,11 @@ yanic:
   host: '2001:bf7:381::3:1'
   port: 11001
 
+# UDP port for the respondd queries and their replies (optional, default 0: a random port).
+# Set it when a firewall has to accept the replies.
+# listen:
+#   port: 11002
+
 # List of respondd topics to query
 respondd_topics:
   - nodeinfo
