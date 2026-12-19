@@ -637,6 +637,14 @@ async def task_influxdb_writer():
 
 
 def add_meshed_ip(mac, ip, source, acked=False):
+    # The values come from nodes: accept only literal IP addresses.
+    try:
+        if not isinstance(mac, str) or not isinstance(ip, str):
+            raise ValueError("mac or address is not a string")
+        ipaddress.ip_address(ip)
+    except ValueError:
+        logger.debug("ignoring invalid address %r for mac %s from %s", ip, mac, source)
+        return
     ips = meshed_mac_ips.setdefault(mac, {})
     if ip not in ips:
         logger.debug(
@@ -645,9 +653,15 @@ def add_meshed_ip(mac, ip, source, acked=False):
     ips[ip] = ips.get(ip, 5) + (2 if acked else 0)
 
 
+# Upper bound for an inflated respondd reply; real replies are a few tens of KiB.
+MAX_INFLATED = 1024 * 1024
+
+
 def inflate(data):
     decompress = zlib.decompressobj(-zlib.MAX_WBITS)
-    inflated = decompress.decompress(data)
+    inflated = decompress.decompress(data, MAX_INFLATED)
+    if decompress.unconsumed_tail:
+        raise zlib.error("inflated reply exceeds %d bytes" % MAX_INFLATED)
     inflated += decompress.flush()
     # Node strings (e.g. hostname) can contain cut multi-byte characters
     return inflated.decode(errors="replace")
@@ -797,7 +811,7 @@ def load_config(config_path: str = DEFAULT_CONFIG_PATH):
 
                     if connection_type == "socket":
                         influx = InfluxDBClient(
-                            unix_socket=connection_string.netloc, db=database
+                            unix_socket=connection_string, db=database
                         )
                     elif connection_type == "http":
                         connection_url = urlparse(connection_string)
