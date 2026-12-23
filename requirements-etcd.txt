@@ -1,0 +1,4 @@
+-r requirements.txt
+# Only for the etcd node list. aioetcd3 is unmaintained and needs an old protobuf.
+aioetcd3>=1.13
+protobuf<3.20.0

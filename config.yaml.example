@@ -22,6 +22,7 @@ respondd_topics:
 # Must contain the configuration for one (and only one) of etcd, netbox or jsonfile.
 node_list:
   # Connection config for the etcd client is done in /etc/etcd-client.json, see etcd.py
+  # Needs the packages of requirements-etcd.txt in addition to requirements.txt.
   etcd:
     # Prefix for node configuration entries in etcd, as implemented by etcdconfigweb.
     # Each node should have one associated key that ends on '/address6', whose value is the IPv6 address of the node, under which it can be reached.

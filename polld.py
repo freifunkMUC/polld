@@ -21,8 +21,6 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 import aiohttp
-from aioetcd3.help import range_prefix
-import aioetcd3.client
 
 from influxdb_writer import InfluxWriter
 
@@ -60,7 +58,8 @@ session: aiohttp.ClientSession
 
 influxdb_queue = []
 
-etcd_client: Optional[aioetcd3.client.Client] = None
+# aioetcd3 client of ffbstools, only set when etcd is the node list source
+etcd_client: Optional[Any] = None
 
 
 def influxdb_wireguard(address, info):
@@ -358,6 +357,8 @@ class EtcdNodeList(NodeList):
 
     async def get_direct_ips(self) -> set[str]:
         """Fetches IP addresses of nodes with VPN uplink from etcd."""
+        from aioetcd3.help import range_prefix
+
         direct_ips = set()
         start = time.monotonic()
         raw = await etcd_client.range(key_range=range_prefix(self.etcd_prefix))
