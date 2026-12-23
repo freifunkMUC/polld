@@ -1,7 +1,7 @@
 aioetcd3
-aiohttp
+aiohttp>=3.9.1
 aioinflux
-pyyaml
+pyyaml>=6.0.1
 
 # Pin due to compatibility issues with aioetcd3
 protobuf<3.20.0
