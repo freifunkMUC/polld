@@ -870,7 +870,10 @@ def main():
 
     timeout = aiohttp.ClientTimeout(total=30, connect=20)
     global session
-    session = aiohttp.ClientSession(timeout=timeout, loop=loop)
+    async def create_session():
+        return aiohttp.ClientSession(timeout=timeout)
+
+    session = loop.run_until_complete(create_session())
 
     listen = loop.create_datagram_endpoint(
         ResponddProtocol, local_addr=("::", LISTEN_PORT)
