@@ -47,7 +47,7 @@ YANIC_ADDR: Tuple[str, int]
 # UDP port the respondd replies are sent to, 0 = random
 LISTEN_PORT = 0
 RESPONDD_TOPICS: List[str] = ["nodeinfo", "statistics", "neighbours", "wireguard"]
-REQUEST: bytes
+REQUEST: bytes = f"GET {' '.join(RESPONDD_TOPICS)}".encode("ascii")
 
 
 logger = logging.getLogger("polld")
