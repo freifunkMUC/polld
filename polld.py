@@ -21,11 +21,8 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 import aiohttp
-from aioetcd3.help import range_prefix
-import aioetcd3.client
 
-# from influxdb import InfluxDBClient
-from aioinflux import InfluxDBClient
+from influxdb_writer import InfluxWriter
 
 DEFAULT_CONFIG_PATH = "/etc/polld.yaml"
 
@@ -61,7 +58,8 @@ session: aiohttp.ClientSession
 
 influxdb_queue = []
 
-etcd_client: Optional[aioetcd3.client.Client] = None
+# aioetcd3 client of ffbstools, only set when etcd is the node list source
+etcd_client: Optional[Any] = None
 
 
 def influxdb_wireguard(address, info):
@@ -359,6 +357,8 @@ class EtcdNodeList(NodeList):
 
     async def get_direct_ips(self) -> set[str]:
         """Fetches IP addresses of nodes with VPN uplink from etcd."""
+        from aioetcd3.help import range_prefix
+
         direct_ips = set()
         start = time.monotonic()
         raw = await etcd_client.range(key_range=range_prefix(self.etcd_prefix))
@@ -682,7 +682,7 @@ def mac_to_ipv6(mac, prefix):
 
 trace = None
 # trace = open('/tmp/polld-trace', 'w')
-influx: Optional[InfluxDBClient] = None
+influx: Optional[InfluxWriter] = None
 
 node_storage: Optional[NodeStorage] = None
 direct_node_list: NodeList
@@ -824,17 +824,17 @@ def load_config(config_path: str = DEFAULT_CONFIG_PATH):
                     global influx
 
                     if connection_type == "socket":
-                        influx = InfluxDBClient(
-                            unix_socket=connection_string, db=database
+                        influx = InfluxWriter(
+                            "http://localhost/write",
+                            database,
+                            unix_socket=connection_string,
                         )
                     elif connection_type == "http":
                         connection_url = urlparse(connection_string)
 
-                        influx = InfluxDBClient(
-                            host=connection_url.hostname,
-                            port=connection_url.port,
-                            ssl=connection_url.scheme == "https",
-                            db=database,
+                        influx = InfluxWriter(
+                            connection_url._replace(path="/write").geturl(),
+                            database,
                             username=influx_config.get("username"),
                             password=influx_config.get("password"),
                         )
@@ -870,7 +870,10 @@ def main():
 
     timeout = aiohttp.ClientTimeout(total=30, connect=20)
     global session
-    session = aiohttp.ClientSession(timeout=timeout, loop=loop)
+    async def create_session():
+        return aiohttp.ClientSession(timeout=timeout)
+
+    session = loop.run_until_complete(create_session())
 
     listen = loop.create_datagram_endpoint(
         ResponddProtocol, local_addr=("::", LISTEN_PORT)
@@ -891,6 +894,8 @@ def main():
         pass
 
     loop.run_until_complete(session.close())
+    if influx is not None:
+        loop.run_until_complete(influx.close())
     transport.close()
     loop.close()
 
