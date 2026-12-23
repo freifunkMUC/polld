@@ -1,6 +1,5 @@
 aioetcd3
 aiohttp>=3.9.1
-aioinflux
 pyyaml>=6.0.1
 
 # Pin due to compatibility issues with aioetcd3

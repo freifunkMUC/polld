@@ -24,8 +24,7 @@ import aiohttp
 from aioetcd3.help import range_prefix
 import aioetcd3.client
 
-# from influxdb import InfluxDBClient
-from aioinflux import InfluxDBClient
+from influxdb_writer import InfluxWriter
 
 DEFAULT_CONFIG_PATH = "/etc/polld.yaml"
 
@@ -682,7 +681,7 @@ def mac_to_ipv6(mac, prefix):
 
 trace = None
 # trace = open('/tmp/polld-trace', 'w')
-influx: Optional[InfluxDBClient] = None
+influx: Optional[InfluxWriter] = None
 
 node_storage: Optional[NodeStorage] = None
 direct_node_list: NodeList
@@ -824,17 +823,17 @@ def load_config(config_path: str = DEFAULT_CONFIG_PATH):
                     global influx
 
                     if connection_type == "socket":
-                        influx = InfluxDBClient(
-                            unix_socket=connection_string, db=database
+                        influx = InfluxWriter(
+                            "http://localhost/write",
+                            database,
+                            unix_socket=connection_string,
                         )
                     elif connection_type == "http":
                         connection_url = urlparse(connection_string)
 
-                        influx = InfluxDBClient(
-                            host=connection_url.hostname,
-                            port=connection_url.port,
-                            ssl=connection_url.scheme == "https",
-                            db=database,
+                        influx = InfluxWriter(
+                            connection_url._replace(path="/write").geturl(),
+                            database,
                             username=influx_config.get("username"),
                             password=influx_config.get("password"),
                         )
@@ -891,6 +890,8 @@ def main():
         pass
 
     loop.run_until_complete(session.close())
+    if influx is not None:
+        loop.run_until_complete(influx.close())
     transport.close()
     loop.close()
 
